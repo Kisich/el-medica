@@ -5,89 +5,105 @@ from kivymd.uix.label import MDLabel
 from kivymd.uix.toolbar import MDTopAppBar
 from kivymd.uix.card import MDCard
 from kivy.uix.anchorlayout import AnchorLayout
+from database import Database
 
 class HomeScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+        # Initialize Database connection
+        self.db = Database()
         
-        # Main container - uses lowercase 'screens' logic
         layout = MDBoxLayout(orientation='vertical', md_bg_color=[0.95, 0.96, 0.97, 1])
 
-        # 1. Top Bar
+        # 1. Top Bar with Logout
         toolbar = MDTopAppBar(
-            title="EL MEDICA",
+            title="EL MEDICA", 
             elevation=2,
+            right_action_items=[["logout", lambda x: self.logout()]]
         )
-        toolbar.right_action_items = [["account-circle", lambda x: None]]
         layout.add_widget(toolbar)
 
         # 2. Welcome Header
-        header = MDBoxLayout(
-            orientation='vertical', 
-            padding=["20dp", "20dp", "20dp", "10dp"], 
-            adaptive_height=True
-        )
-        header.add_widget(MDLabel(
-            text="Welcome back, Kelvin", 
+        header = MDBoxLayout(orientation='vertical', padding="20dp", adaptive_height=True)
+        self.welcome_label = MDLabel(
+            text="Welcome back!", 
             font_style="H5", 
-            bold=True,
-            theme_text_color="Primary"
-        ))
+            bold=True
+        )
+        header.add_widget(self.welcome_label)
         layout.add_widget(header)
 
-        # 3. Progress Card
+        # 3. PROGRESS CARD
+        # This displays your database stats
         stats_padding = MDBoxLayout(padding="20dp", adaptive_height=True)
         stats_card = MDCard(
-            radius=[15, 15, 15, 15],
-            padding="15dp",
-            size_hint=(1, None),
-            height="70dp",
-            md_bg_color=[0, 0.47, 0.45, 1], # Medical Teal
-            elevation=1
+            radius=[15,], padding="15dp", size_hint=(1, None), height="80dp",
+            md_bg_color=[0, 0.47, 0.45, 1], elevation=2
         )
-        stats_card.add_widget(MDLabel(
+        
+        self.stats_label = MDLabel(
             text="Daily Goal: 0/10 Cards Mastered",
             theme_text_color="Custom",
             text_color=[1, 1, 1, 1],
             halign="center",
-            bold=True
-        ))
+            bold=True,
+            font_style="Subtitle1"
+        )
+        stats_card.add_widget(self.stats_label)
         stats_padding.add_widget(stats_card)
         layout.add_widget(stats_padding)
 
         # 4. Navigation Menu
+        # AnchorLayout keeps the buttons centered regardless of screen size
         menu_anchor = AnchorLayout(anchor_x='center', anchor_y='center', padding="20dp")
-        
-        button_box = MDBoxLayout(
-            orientation='vertical', 
-            spacing="15dp", 
-            adaptive_height=True,
-            size_hint_x=0.9
-        )
+        button_box = MDBoxLayout(orientation='vertical', spacing="15dp", adaptive_height=True, size_hint_x=0.9)
 
-        # --- UPDATED BUTTON DATA ---
-        # Format: (Text, Icon, Screen Name, Background Color)
+        # Config for buttons: (Text, Icon, Screen Name, Background Color)
         menu_data = [
-            ("MEDICAL FEED", "newspaper", "feed", [0.1, 0.4, 0.8, 1]),
+            ("RESOURCES & CASES", "newspaper", "resources", [0.1, 0.4, 0.8, 1]),
+            ("LECTURE VAULT", "folder-zip", "vault", [0.5, 0.2, 0.7, 1]),
             ("MED-FLASH CARDS", "cards-playing-outline", "flashcards", [0.8, 0.4, 0, 1]),
             ("AI ASSISTANT", "robot", "ai_chat", [0, 0.47, 0.45, 1])
         ]
 
         for text, icon, target, color in menu_data:
             btn = MDFillRoundFlatIconButton(
-                text=text,
-                icon=icon,
-                size_hint_x=1,
+                text=text, 
+                icon=icon, 
+                size_hint_x=1, 
                 md_bg_color=color,
-                # This ensures clicking 'flashcards' opens the correct screen
                 on_release=lambda x, t=target: self.change_screen(t)
             )
             button_box.add_widget(btn)
 
         menu_anchor.add_widget(button_box)
         layout.add_widget(menu_anchor)
-
+        
         self.add_widget(layout)
+
+    def on_enter(self):
+        """
+        This Kivy method runs automatically every time the screen is displayed.
+        It refreshes the stats from the database.
+        """
+        try:
+            # Fetch count of mastered cards from DB
+            count = self.db.get_mastered_count(1) # Using placeholder ID 1
+            self.stats_label.text = f"Daily Goal: {count}/10 Cards Mastered"
+            
+            # Optional: Add motivational text if goal is reached
+            if count >= 10:
+                self.stats_label.text += " 🏆 Goal Reached!"
+        except Exception as e:
+            print(f"Error updating stats: {e}")
+
+    def update_welcome_text(self, name):
+        """Called by LoginScreen upon successful login"""
+        self.welcome_label.text = f"Welcome back, {name.capitalize()}!"
 
     def change_screen(self, screen_name):
         self.manager.current = screen_name
+
+    def logout(self):
+        # Clear sensitive data and return to login
+        self.manager.current = 'login'
