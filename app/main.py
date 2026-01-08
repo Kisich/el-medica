@@ -1,43 +1,51 @@
+import os
 from kivymd.app import MDApp
-from kivy.uix.screenmanager import ScreenManager, FadeTransition
+from kivy.uix.screenmanager import ScreenManager, NoTransition
 from kivy.core.window import Window
-from kivy.factory import Factory
 
-# --- 1. IMPORTING YOUR SCREENS ---
-from screens.login_screen import LoginScreen  # Ensure this is here
+# Import your screens
+from screens.login_screen import LoginScreen
 from screens.home_screen import HomeScreen
-from screens.feed_screen import FeedScreen, MedicalCard
-from screens.chat_screen import AIChatScreen
-from screens.flashcard_screen import FlashcardScreen
-from screens.content_screen import ContentViewerScreen
 from screens.vault_screen import VaultScreen
+from screens.flashcard_screen import FlashcardScreen
 from screens.resources_screen import ResourcesScreen
+from screens.ai_chat_screen import AIChatScreen
 
-# Registering the MedicalCard so the Feed Screen can use it
-Factory.register('MedicalCard', cls=MedicalCard)
+# Set window size for desktop testing (matches mobile aspect ratio)
+Window.size = (360, 640)
 
 class ElMedicaApp(MDApp):
+    # This variable will store the unique UUID from Supabase after login
+    user_id = None 
+
     def build(self):
-        # 2. APP THEMING
-        self.theme_cls.primary_palette = "Teal" 
-        self.theme_cls.accent_palette = "Red"   
+        """Initializes the app, theme, and screen manager."""
+        self.theme_cls.primary_palette = "Teal"
+        self.theme_cls.accent_palette = "Blue"
         self.theme_cls.theme_style = "Light"
 
-        # 3. SCREEN MANAGER CONFIGURATION (Define sm FIRST)
-        sm = ScreenManager(transition=FadeTransition())
-        
-        # 4. ADDING SCREENS (Login first so it opens first)
-        sm.add_widget(LoginScreen(name='login'))
-        sm.add_widget(HomeScreen(name='home'))
-        sm.add_widget(FeedScreen(name='feed'))
-        sm.add_widget(AIChatScreen(name='ai_chat'))
-        sm.add_widget(FlashcardScreen(name='flashcards'))
-        sm.add_widget(ContentViewerScreen(name='content_viewer'))
-        sm.add_widget(VaultScreen(name='vault'))
-        sm.add_widget(ResourcesScreen(name='resources'))
-        
-        return sm
+        # Initialize Screen Manager
+        self.sm = ScreenManager()
 
-if __name__ == '__main__':
-    Window.size = (360, 640)
+        # Add all screens to the manager
+        # Note: We start on the 'login' screen
+        self.sm.add_widget(LoginScreen(name='login'))
+        self.sm.add_widget(HomeScreen(name='home'))
+        self.sm.add_widget(VaultScreen(name='vault'))
+        self.sm.add_widget(FlashcardScreen(name='flashcards'))
+        self.sm.add_widget(ResourcesScreen(name='resources'))
+        self.sm.add_widget(AIChatScreen(name='ai_chat'))
+
+        return self.sm
+
+    def logout(self):
+        """Clears user data and returns to login screen."""
+        self.user_id = None
+        self.sm.current = 'login'
+
+    def on_start(self):
+        """Logic to run when the app launches."""
+        print("El Medica is starting...")
+
+if __name__ == "__main__":
     ElMedicaApp().run()

@@ -1,121 +1,135 @@
+from database import Database
 from kivy.uix.screenmanager import Screen
 from kivymd.uix.boxlayout import MDBoxLayout
-from kivymd.uix.label import MDLabel
 from kivymd.uix.textfield import MDTextField
 from kivymd.uix.button import MDFillRoundFlatButton, MDFlatButton
-from kivymd.uix.card import MDCard
-from database import Database  # This connects to your database.py logic
+from kivymd.uix.label import MDLabel
+from kivy.metrics import dp
+from kivy.app import App
+
 
 class LoginScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.db = Database()
-        self.mode = "login"
-
-        # Main background container
-        layout = MDBoxLayout(orientation='vertical', padding="20dp", spacing="30dp", md_bg_color=[0.95, 0.96, 0.97, 1])
-
-        # App Brand/Logo Area
-        brand_box = MDBoxLayout(orientation='vertical', adaptive_height=True, spacing="10dp")
-        brand_box.add_widget(MDLabel(
-            text="EL MEDICA", 
-            font_style="H4", 
-            halign="center", 
-            bold=True, 
-            theme_text_color="Primary"
-        ))
-        brand_box.add_widget(MDLabel(
-            text="Your AI Clinical Companion", 
-            font_style="Caption", 
-            halign="center", 
-            theme_text_color="Secondary"
-        ))
-        layout.add_widget(brand_box)
-
-        # The Login/Signup Card
-        self.card = MDCard(
+        
+        # Main Layout
+        layout = MDBoxLayout(
             orientation='vertical',
-            padding="24dp",
-            spacing="15dp",
-            adaptive_height=True,
-            pos_hint={"center_x": .5},
-            radius=[20, 20, 20, 20],
-            elevation=2,
-            md_bg_color=[1, 1, 1, 1]
+            padding=dp(30),
+            spacing=dp(15),
+            md_bg_color=[0.95, 0.96, 0.97, 1]
         )
 
-        self.title = MDLabel(text="Sign In", font_style="H6", halign="center", bold=True)
-        self.card.add_widget(self.title)
+        # 1. Header Branding
+        layout.add_widget(MDLabel(
+            text="EL MEDICA",
+            halign="center",
+            font_style="H4",
+            theme_text_color="Primary",
+            size_hint_y=None,
+            height=dp(60)
+        ))
 
-        # Input Fields
-        self.username = MDTextField(hint_text="Username", icon_right="account", mode="round")
-        self.password = MDTextField(hint_text="Password", icon_right="key", password=True, mode="round")
-        
-        self.card.add_widget(self.username)
-        self.card.add_widget(self.password)
+        layout.add_widget(MDLabel(
+            text="Cloud-Synced Medical Study Tool",
+            halign="center",
+            font_style="Caption",
+            theme_text_color="Secondary",
+            size_hint_y=None,
+            height=dp(20)
+        ))
 
-        # Action Button
-        self.submit_btn = MDFillRoundFlatButton(
-            text="LOG IN", 
-            pos_hint={"center_x": .5}, 
+        # 2. Input Fields
+        self.email_input = MDTextField(
+            hint_text="Email Address",
+            icon_left="email",
+            mode="fill"
+        )
+        self.pw_input = MDTextField(
+            hint_text="Password",
+            icon_left="lock",
+            password=True,
+            mode="fill"
+        )
+        layout.add_widget(self.email_input)
+        layout.add_widget(self.pw_input)
+
+        # 3. Status Message Area
+        self.status_label = MDLabel(
+            text="Enter details to Login or Register",
+            halign="center",
+            font_style="Caption",
+            theme_text_color="Hint",
+            adaptive_height=True
+        )
+        layout.add_widget(self.status_label)
+
+        # 4. Action Buttons (Stacked for clarity)
+        button_container = MDBoxLayout(
+            orientation='vertical',
+            spacing=dp(12),
+            adaptive_height=True
+        )
+
+        # LOGIN BUTTON (Primary Action)
+        self.login_btn = MDFillRoundFlatButton(
+            text="SIGN IN",
+            pos_hint={"center_x": .5},
             size_hint_x=1,
             on_release=self.process_auth
         )
-        self.card.add_widget(self.submit_btn)
 
-        # Toggle Button
-        self.toggle_btn = MDFlatButton(
-            text="New here? Create an account",
+        # SIGN UP BUTTON (Secondary Action - now very visible)
+        self.signup_btn = MDFillRoundFlatButton(
+            text="CREATE NEW ACCOUNT",
             pos_hint={"center_x": .5},
-            on_release=self.switch_mode
+            size_hint_x=1,
+            md_bg_color=[0.3, 0.3, 0.3, 1], # Dark grey to distinguish from Login
+            on_release=self.process_signup
         )
-        self.card.add_widget(self.toggle_btn)
 
-        layout.add_widget(self.card)
-        
-        # Spacer for bottom
+        button_container.add_widget(self.login_btn)
+        button_container.add_widget(self.signup_btn)
+        layout.add_widget(button_container)
+
+        # 5. Footer Spacer
         layout.add_widget(MDBoxLayout()) 
 
         self.add_widget(layout)
 
-    def switch_mode(self, *args):
-        if self.mode == "login":
-            self.mode = "signup"
-            self.title.text = "Create Account"
-            self.submit_btn.text = "REGISTER"
-            self.toggle_btn.text = "Already have an account? Login"
-        else:
-            self.mode = "login"
-            self.title.text = "Sign In"
-            self.submit_btn.text = "LOG IN"
-            self.toggle_btn.text = "New here? Create an account"
-
     def process_auth(self, *args):
-        user = self.username.text.strip()
-        pw = self.password.text.strip()
+        
+        email = self.email_input.text.strip()
+        pw = self.pw_input.text.strip()
+        user = self.db.validate_user(email, pw)
+        
+        if user:
+            from kivy.app import App
+            App.get_running_app().user_id = user.id 
+            self.manager.current = 'home'
+        else:
+            # CHANGE THIS LINE from error_label to status_label
+            self.status_label.theme_text_color = "Error"
+            self.status_label.text = "Invalid Login. Check email/password."
 
-        print(f"--- Attempting {self.mode} ---")
-        print(f"User: {user} | Pass: {pw}")
+    def process_signup(self, *args):
+        email = self.email_input.text.strip()
+        pw = self.pw_input.text.strip()
 
-        if not user or not pw:
-            print("Error: Fields are empty")
+        if not email or len(pw) < 6:
+            self.show_error("Email required & Password (min 6 chars)")
             return
 
-        if self.mode == "signup":
-            success = self.db.register_user(user, pw, user)
-            print(f"Registration Success: {success}")
-            if success:
-                self.switch_mode()
-                self.username.text = ""
-                self.password.text = ""
+        self.status_label.text = "Creating account..."
+        success, message = self.db.register_user(email, pw)
+        
+        if success:
+            self.status_label.theme_text_color = "Primary"
+            self.status_label.text = "Account Created! You can now Sign In."
         else:
-            auth_user = self.db.validate_user(user, pw)
-            print(f"Database Result: {auth_user}") # Should show (id, name)
-            
-            if auth_user:
-                print("Login successful! Changing screen...")
-                home = self.manager.get_screen('home')
-                home.update_welcome_text(user)
-                self.manager.current = 'home'
-            else:
-                print("Login failed: Invalid username or password")
+            self.show_error(message)
+
+    def show_error(self, text):
+        self.status_label.theme_text_color = "Error"
+        self.status_label.text = text

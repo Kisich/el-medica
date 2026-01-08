@@ -1,70 +1,48 @@
-import sqlite3
-import hashlib
+import os
+from supabase import create_client, Client
+from dotenv import load_dotenv
+
+load_dotenv()
 
 class Database:
-    def __init__(self, db_name="el_medica.db"):
-        self.conn = sqlite3.connect(db_name)
-        self.cursor = self.conn.cursor()
-        self.create_tables()
+    def __init__(self):
+        url: str = os.getenv("SUPABASE_URL")
+        key: str = os.getenv("SUPABASE_KEY")
+        if not url or not key:
+            self.supabase = None
+        else:
+            self.supabase: Client = create_client(url, key)
 
-    def create_tables(self):
-        # ... (keep your existing users table code) ...
-        self.cursor.execute('''
-            CREATE TABLE IF NOT EXISTS flashcards (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER,
-                question TEXT,
-                answer TEXT,
-                category TEXT,
-                mastered INTEGER DEFAULT 0,
-                FOREIGN KEY (user_id) REFERENCES users (id)
-            )
-        ''')
-        self.conn.commit()
-
-    def mark_card_mastered(self, question, user_id=1):
-        """Updates the card status in the DB."""
-        self.cursor.execute(
-            "UPDATE flashcards SET mastered = 1 WHERE question = ? AND user_id = ?",
-            (question, user_id)
-        )
-        self.conn.commit()
-
-    def get_mastered_count(self, user_id=1):
-        """Returns how many cards this user has mastered."""
-        self.cursor.execute(
-            "SELECT COUNT(*) FROM flashcards WHERE mastered = 1 AND user_id = ?",
-            (user_id,)
-        )
-        result = self.cursor.fetchone()
-        return result[0] if result else 0    
-
-    def add_flashcard(self, user_id, question, answer, category="General"):
-        self.cursor.execute(
-            "INSERT INTO flashcards (user_id, question, answer, category) VALUES (?, ?, ?, ?)",
-            (user_id, question, answer, category)
-        )
-        self.conn.commit()
-
-    def get_user_flashcards(self, user_id):
-        self.cursor.execute("SELECT question, answer, mastered FROM flashcards WHERE user_id = ?", (user_id,))
-        return self.cursor.fetchall()
-
-    def hash_password(self, password):
-        return hashlib.sha256(password.encode()).hexdigest()
-
-    def register_user(self, username, password, name):
+    def validate_user(self, email, password):
         try:
-            hashed_pw = self.hash_password(password)
-            self.cursor.execute("INSERT INTO users (username, password, full_name) VALUES (?, ?, ?)", 
-                                (username, hashed_pw, name))
-            self.conn.commit()
-            return True
-        except sqlite3.IntegrityError:
-            return False
+            # Note: sign_in_with_password is the correct method for modern supabase-py
+            response = self.supabase.auth.sign_in_with_password({"email": email, "password": password})
+            return response.user
+        except Exception as e:
+            print(f"Login Failed: {e}")
+            return None
 
-    def validate_user(self, username, password):
-        hashed_pw = self.hash_password(password)
-        self.cursor.execute("SELECT id, full_name FROM users WHERE username=? AND password=?", 
-                            (username, hashed_pw))
-        return self.cursor.fetchone() # Returns (id, name) if success, else None
+    def add_flashcard(self, user_id, question, answer):
+        try:
+            data = {"user_id": user_id, "question": question, "answer": answer, "is_mastered": False}
+            self.supabase.table("flashcards").insert(data).execute()
+        except Exception as e:
+            print(f"Insert Error: {e}")
+
+    def get_flashcards(self, user_id):
+        try:
+            res = self.supabase.table("flashcards").select("*").eq("user_id", user_id).execute()
+            return res.data
+        except Exception as e:
+            print(f"Fetch Error: {e}")
+            return []
+
+    def mark_card_mastered(self, card_id): 
+        """Updates mastery status using the unique row ID."""
+        try:
+            self.supabase.table("flashcards")\
+                .update({"is_mastered": True})\
+                .eq("id", card_id)\
+                .execute()
+        except Exception as e:
+            print(f"Database Error (Update): {e}")

@@ -83,15 +83,21 @@ class HomeScreen(Screen):
 
     def on_enter(self):
         """
-        This Kivy method runs automatically every time the screen is displayed.
-        It refreshes the stats from the database.
+        Refreshes stats from Supabase using the real logged-in User ID.
         """
+        from kivy.app import App # Import here to ensure we get the latest App state
+        
+        active_user_id = App.get_running_app().user_id
+        
+        if not active_user_id:
+            print("Home: No active user_id found yet.")
+            return
+
         try:
-            # Fetch count of mastered cards from DB
-            count = self.db.get_mastered_count(1) # Using placeholder ID 1
+            # FIXED: Now using the real UUID instead of placeholder 1
+            count = self.db.get_mastered_count(active_user_id) 
             self.stats_label.text = f"Daily Goal: {count}/10 Cards Mastered"
             
-            # Optional: Add motivational text if goal is reached
             if count >= 10:
                 self.stats_label.text += " 🏆 Goal Reached!"
         except Exception as e:
